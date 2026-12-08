@@ -1,3 +1,4 @@
+import { DailyGameSignup } from "@/components/DailyGameSignup";
 import { HomeHero } from "@/components/HomeHero";
 import { FeedSection } from "@/components/FeedSection";
 import { CrowdPromo } from "@/components/CrowdPromo";
@@ -24,6 +25,7 @@ export default async function HomePage() {
     <div className="container">
       <HomeHero tags={tags} />
       <CrowdPromo images={images} votes={votes} opinions={opinions} />
+      <DailyGameSignup />
       <FeedSection page={1} />
     </div>
   );

@@ -26,7 +26,7 @@
     "@profullstack/throttle": "^0.5.2",
     "@profullstack/x402-gateway": "^0.20.0",
     "drizzle-orm": "^0.45.4",
-    "next": "16.4.3",
+    "next": "16.4.5",
     "pg": "^8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser, canParticipate } from "@/lib/session";
 import { Arena } from "@/components/Arena";
+import { DailyGameSignup } from "@/components/DailyGameSignup";
 
 export const metadata = { title: "Play" };
 export const dynamic = "force-dynamic";
@@ -16,9 +17,17 @@ export default async function PlayPage() {
         <div className="notice warn">
           Verify your email on your <Link href="/account">account</Link> to save your streak and play unlimited.
         </div>
+        <DailyGameSignup />
       </div>
     );
   }
   // Anon visitors get free trial rounds; verified users get the full game.
-  return <Arena signedIn={canParticipate(user)} />;
+  return (
+    <>
+      <Arena signedIn={canParticipate(user)} />
+      <div className="container-narrow">
+        <DailyGameSignup />
+      </div>
+    </>
+  );
 }

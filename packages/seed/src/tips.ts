@@ -1,5 +1,6 @@
 import { getClient, newId } from "@aiornot/db";
 import type { Client } from "@libsql/client";
+import { c0mputeChat, jsonFrom } from "./c0mpute";
 
 const SYSTEM = [
   "You write short, punchy, concrete tips for a game where players guess whether a",
@@ -11,49 +12,41 @@ const SYSTEM = [
 ].join(" ");
 
 /**
- * Generate a batch of fresh game tips with OpenAI and insert them (dedup by
+ * Generate a batch of fresh game tips on c0mpute and insert them (dedup by
  * unique text). Meant to be run occasionally to top up the tip pool — never in
- * the hot request path. Requires OPENAI_API_KEY.
+ * the hot request path. Requires C0MPUTE_API_KEY.
  */
 export async function generateTips(opts: { count?: number; client?: Client } = {}): Promise<{ added: number }> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("OPENAI_API_KEY is not set.");
   const client = opts.client ?? getClient();
-  const count = Math.min(40, Math.max(1, opts.count ?? 20));
+  const count = Math.min(40, Math.max(1, opts.count ?? 10));
 
   const existing = await client.execute("SELECT text FROM tips LIMIT 200");
   const have = existing.rows.map((r) => r.text as string);
 
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: process.env.AI_TEXT_MODEL || "gpt-4o-mini",
+  // Small batches: the network's models are small, and code drops the misfits.
+  const tips = await c0mputeChat(
+    [
+      { role: "system", content: SYSTEM },
+      {
+        role: "user",
+        content: `Give ${count} NEW distinct tips as a JSON array of strings, and nothing else. Do not repeat any of these existing tips:\n${have.slice(-40).join("\n")}`,
+      },
+    ],
+    {
       temperature: 0.9,
-      messages: [
-        { role: "system", content: SYSTEM },
-        {
-          role: "user",
-          content: `Give ${count} NEW distinct tips as a JSON array of strings. Do not repeat any of these existing tips:\n${have.join("\n")}`,
-        },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`OpenAI tips failed (${res.status}): ${(await res.text()).slice(0, 150)}`);
-  const data = (await res.json()) as { choices: Array<{ message: { content: string } }> };
-  let content = data.choices[0]?.message?.content?.trim() ?? "[]";
-  const m = content.match(/\[[\s\S]*\]/);
-  content = m ? m[0] : content;
-  let tips: string[] = [];
-  try {
-    tips = JSON.parse(content);
-  } catch {
-    tips = [];
-  }
+      maxTokens: 80 * count + 200,
+      accept: (text) => {
+        const arr = jsonFrom(text, "array") as unknown[];
+        const strings = arr.filter((t): t is string => typeof t === "string" && t.trim().length > 0);
+        if (strings.length === 0) throw new Error("no tips in the answer");
+        return strings;
+      },
+    },
+  );
 
   let added = 0;
   for (const raw of tips) {
-    const text = String(raw).trim().replace(/^["']|["']$/g, "").replace(/\.$/, "");
+    const text = raw.trim().replace(/^["']|["']$/g, "").replace(/\.$/, "");
     if (!text || text.length > 180) continue;
     const r = await client.execute({
       sql: "INSERT OR IGNORE INTO tips (id, text) VALUES (?, ?)",

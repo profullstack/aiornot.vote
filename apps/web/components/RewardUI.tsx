@@ -94,7 +94,7 @@ export function PowerupBar({
         ) : null,
       )}
       <div className="muted-sm" style={{ marginTop: 6 }}>
-        💡 Hints reveal a clue (spend one <strong>before</strong> you guess). 🔍 Scans &amp; 🤖 Verdicts run an AI on the image.
+        💡 Hints reveal a clue (spend one <strong>before</strong> you guess). 🔍 Scans &amp; 🤖 Verdicts are paused for now: you can still open ones you already unlocked, and unused ones stay in your balance.
         Rewards stack in your balance and persist — earn more by extending your streak. <Link href="/rewards">How it works →</Link>
       </div>
     </div>

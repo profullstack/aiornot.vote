@@ -1,48 +1,38 @@
 import "server-only";
 import { sqlClient } from "./db";
 import { sendEmail } from "./email";
+import { c0mputeChat } from "@aiornot/seed/c0mpute";
 
 export type GeneratedNewsletter = { subject: string; html: string };
 
-/** Ask OpenAI to draft a newsletter from an admin prompt. Returns subject + HTML body. */
+const SYSTEM =
+  "You write email newsletters for AIorNot.vote, a game where people guess whether a photo/video/post is AI-generated or real. " +
+  "Voice: sharp, playful, a little irreverent, concise. " +
+  "Answer in exactly this form: the first line is `Subject: ` and a subject of at most 70 characters, no emoji spam. Then a blank line, then the EMAIL BODY as HTML " +
+  "(no <html>/<head>/<body> tags, no markdown). Use simple inline-friendly tags: " +
+  "<h2>, <p>, <ul><li>, <a href>. Keep it short (120-220 words). Always end with a clear CTA linking to https://aiornot.pwa.pit.world/play .";
+
+/** Read "Subject: …" then HTML out of a reply; throws when either is missing. */
+export function parseNewsletter(text: string): GeneratedNewsletter {
+  const clean = text.replace(/^```\w*\s*$/gm, "").trim();
+  const subject = clean.match(/^\W*subject\W*:\W*(.+?)[\s*"`]*$/im)?.[1]?.trim();
+  const start = clean.search(/<(h[1-6]|p|ul|ol|div|table)\b/i);
+  const end = clean.lastIndexOf(">");
+  if (!subject || start < 0 || end < start) throw new Error("the draft had no subject or no HTML body");
+  return { subject: subject.slice(0, 120), html: clean.slice(start, end + 1) };
+}
+
+/** Draft a newsletter on c0mpute from an admin prompt. Returns subject + HTML body. */
 export async function generateNewsletter(prompt: string): Promise<GeneratedNewsletter> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("OPENAI_API_KEY is not set.");
   const clean = prompt.trim().slice(0, 2000);
   if (!clean) throw new Error("Enter a prompt.");
-
-  const res = await fetch("https://api.openai.com/v1/chat/completions", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      model: "gpt-4o-mini",
-      temperature: 0.7,
-      response_format: { type: "json_object" },
-      messages: [
-        {
-          role: "system",
-          content:
-            "You write email newsletters for AIorNot.vote — a game where people guess whether a photo/video/post is AI-generated or real. " +
-            "Voice: sharp, playful, a little irreverent, concise. Return ONLY a JSON object: " +
-            '{"subject": string (<=70 chars, no emoji spam), "html": string}. ' +
-            "The html is the EMAIL BODY ONLY (no <html>/<head>/<body> tags). Use simple inline-friendly tags: " +
-            "<h2>, <p>, <ul><li>, <a href>. Keep it short (120-220 words). Always end with a clear CTA linking to https://aiornot.pwa.pit.world/play .",
-        },
-        { role: "user", content: clean },
-      ],
-    }),
-  });
-  if (!res.ok) throw new Error(`Newsletter generation failed (${res.status}): ${(await res.text()).slice(0, 160)}`);
-  const data = (await res.json()) as { choices: Array<{ message: { content: string } }> };
-  const raw = data.choices[0]?.message?.content ?? "{}";
-  let parsed: GeneratedNewsletter;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    throw new Error("Model returned invalid JSON.");
-  }
-  if (!parsed.subject || !parsed.html) throw new Error("Model omitted subject or html.");
-  return { subject: parsed.subject.slice(0, 120), html: parsed.html };
+  return c0mputeChat(
+    [
+      { role: "system", content: SYSTEM },
+      { role: "user", content: clean },
+    ],
+    { accept: parseNewsletter },
+  );
 }
 
 export async function countActiveRecipients(): Promise<number> {

@@ -61,6 +61,7 @@ export default function RewardsPage() {
         <div className="prize-card"><div className="rank">🔍 AI Scan</div><div className="reward">What to look for</div><div className="winner">An AI points out specific regions/artifacts to zoom into — without giving the answer.</div></div>
         <div className="prize-card"><div className="rank">🤖 AI Verdict</div><div className="reward">Full opinion</div><div className="winner">An AI gives its verdict (AI or real) with reasoning and confidence.</div></div>
       </div>
+      <p className="muted-sm">AI Scan and AI Verdict are paused: the network we run on cannot look at images yet. Rewards you earn stay in your balance.</p>
 
       <p className="muted-sm" style={{ marginTop: 16 }}>
         Track your badges and balances on your <Link href="/account">account</Link>. Ready? <Link href="/play">Start a streak →</Link>

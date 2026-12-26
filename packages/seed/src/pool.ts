@@ -1,6 +1,7 @@
 import { getClient } from "@aiornot/db";
 import type { Client } from "@libsql/client";
 import { SEED_CATEGORIES } from "./prompts";
+import { c0mputeConfigured } from "./c0mpute";
 // Imported lazily-at-call-time from the barrel; safe despite the cycle because
 // these are hoisted function declarations only invoked inside seedPool().
 import { importUnsplashBatch, createAiVariant, slugify } from "./index";
@@ -33,7 +34,7 @@ export type SeedPoolOptions = {
   aiPerCategory?: number;
   /** Categories to fill. Defaults to the full SEED_CATEGORIES list. */
   categories?: readonly string[];
-  /** Parallel AI generations. Default 3 (OpenAI rate-limit friendly). */
+  /** Parallel AI generations. Default 3 (c0mpute queues them). */
   aiConcurrency?: number;
   client?: Client;
   log?: (msg: string) => void;
@@ -55,14 +56,14 @@ export async function seedPool(
   const aiTarget = opts.aiPerCategory ?? 10;
   const concurrency = Math.max(1, opts.aiConcurrency ?? 3);
   const haveUnsplash = !!process.env.UNSPLASH_ACCESS_KEY;
-  const haveOpenai = !!process.env.OPENAI_API_KEY;
+  const haveAi = c0mputeConfigured();
 
   let realImported = 0;
   let aiGenerated = 0;
   const skipped: string[] = [];
 
   if (!haveUnsplash && realTarget > 0) skipped.push("real photos (UNSPLASH_ACCESS_KEY unset)");
-  if (!haveOpenai && aiTarget > 0) skipped.push("AI variants (OPENAI_API_KEY unset)");
+  if (!haveAi && aiTarget > 0) skipped.push("AI variants (C0MPUTE_API_KEY unset)");
 
   for (const category of categories) {
     const catSlug = slugify(category.replace(/ photography$/, ""));
@@ -93,9 +94,9 @@ export async function seedPool(
       }
     }
 
-    // --- AI variants (OpenAI) ---
+    // --- AI variants (c0mpute) ---
     const aiNeed = Math.max(0, aiTarget - existAi);
-    if (aiNeed > 0 && haveOpenai) {
+    if (aiNeed > 0 && haveAi) {
       // Use this category's real photos as inspiration captions where available.
       const insp = await client.execute({
         sql: `SELECT m.id, m.title FROM media m

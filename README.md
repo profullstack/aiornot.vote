@@ -6,7 +6,7 @@ leaderboards, and subscribe to every list by **RSS**.
 
 Built on the ProFullstack stack with **Postgres (via @profullstack/libsql-pg) + Drizzle schema**, **Next.js
 15**, custom email/password auth (**Argon2id**), S3/R2 object storage, and
-seeded from **Unsplash** (real photos) + **OpenAI image generation** (AI
+seeded from **Unsplash** (real photos) + **c0mpute image generation** (AI
 variants). Deploys to **Railway**.
 
 ## Monorepo layout
@@ -14,7 +14,7 @@ variants). Deploys to **Railway**.
 ```
 apps/web            Next.js app: public pages, auth, guessing, RSS, admin
 packages/db         Drizzle schema, SQL migrations (SQLite + Postgres editions), database client, seeders
-packages/seed       Unsplash import + OpenAI variant generation (shared)
+packages/seed       Unsplash import + AI variant generation (shared)
 services/worker     CLI jobs: seed:unsplash, seed:ai-variants, recalc, warm-feeds
 docs/               PRD, API, RSS, seed-data notes
 ```
@@ -40,7 +40,7 @@ immediately. Email verification links are printed to the server console when
 See [`.env.example`](./.env.example). Nothing secret is committed. For
 production set `DATABASE_URL` (postgres://...), `SESSION_SECRET`,
 `RESEND_API_KEY`, the `R2_*` bucket vars, and (for seeding) `UNSPLASH_ACCESS_KEY`
-+ `OPENAI_API_KEY`.
++ `C0MPUTE_API_KEY`.
 
 ## Seeding real + AI media
 
@@ -48,7 +48,7 @@ production set `DATABASE_URL` (postgres://...), `SESSION_SECRET`,
 # Real photos from Unsplash (needs UNSPLASH_ACCESS_KEY)
 bun --filter @aiornot/worker seed:unsplash 100
 
-# Photorealistic AI variants (needs OPENAI_API_KEY + R2_* storage)
+# Photorealistic AI variants (needs C0MPUTE_API_KEY + R2_* storage)
 bun --filter @aiornot/worker seed:ai-variants 100
 
 # Recompute leaderboard/media stats from raw guesses (cron-safe)

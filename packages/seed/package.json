@@ -6,7 +6,8 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./c0mpute": "./src/c0mpute.ts"
   },
   "dependencies": {
     "@aiornot/db": "workspace:*",

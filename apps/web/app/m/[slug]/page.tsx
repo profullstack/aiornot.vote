@@ -81,7 +81,7 @@ export default async function MediaDetailPage({
   // Provenance is revealed after the user guesses (client-controlled).
   const provenance = (
     <div className="muted-sm">
-      {m.sourceProvider === "openai" && (
+      {(m.sourceProvider === "openai" || (m.truthLabel === "ai" && m.aiModel)) && (
         <p>
           <strong>AI-generated</strong>
           {m.aiModel ? ` with ${m.aiModel}` : ""}.

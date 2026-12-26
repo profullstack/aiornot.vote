@@ -124,7 +124,7 @@ export function AdminSeedControls() {
   return (
     <div className="form-card" style={{ margin: "12px 0" }}>
       <h1 style={{ fontSize: 18 }}>Run seed jobs</h1>
-      <p className="muted-sm">Requires UNSPLASH_ACCESS_KEY / OPENAI_API_KEY (and R2_* for AI variants). Larger batches: use the worker CLI.</p>
+      <p className="muted-sm">Requires UNSPLASH_ACCESS_KEY / C0MPUTE_API_KEY. AI variants take about 3 minutes each and are drawn in the background. Larger batches: use the worker CLI.</p>
       <div className="field">
         <label>Unsplash query</label>
         <input value={query} onChange={(e) => setQuery(e.target.value)} />

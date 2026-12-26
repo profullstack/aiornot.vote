@@ -6,7 +6,7 @@ import { generateTips } from "@aiornot/seed";
  * request path). Usage: bun --filter @aiornot/worker gen:tips [count]
  */
 async function main() {
-  const count = Number(process.argv[2]) || 20;
+  const count = Number(process.argv[2]) || 10;
   const res = await generateTips({ count });
   console.log(`Added ${res.added} new tip(s).`);
   process.exit(0);

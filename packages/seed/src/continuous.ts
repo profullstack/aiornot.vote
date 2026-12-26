@@ -1,6 +1,7 @@
 import { getClient, ids } from "@aiornot/db";
 import type { Client } from "@libsql/client";
 import { SEED_CATEGORIES } from "./prompts";
+import { c0mputeConfigured } from "./c0mpute";
 import { createAiVariant, slugify } from "./index";
 import { storeRemoteImage } from "./store-remote-image";
 
@@ -60,12 +61,12 @@ async function createRealPhoto(client: Client): Promise<void> {
  * Continuously top up the playable pool with a small, balanced batch of fresh
  * media so players never run out. Each item is the currently-underrepresented
  * truth label (AI vs real), keeping the game roughly 50/50. AI needs
- * OPENAI_API_KEY; real photos come from picsum (no key required).
+ * C0MPUTE_API_KEY; real photos come from picsum (no key required).
  */
 export async function generateContinuousBatch(opts: { count?: number; client?: Client } = {}): Promise<{ ai: number; real: number }> {
   const client = opts.client ?? getClient();
   const count = Math.max(1, opts.count ?? 3);
-  const haveOpenai = !!process.env.OPENAI_API_KEY;
+  const haveAi = c0mputeConfigured();
   let ai = 0;
   let real = 0;
 
@@ -76,11 +77,11 @@ export async function generateContinuousBatch(opts: { count?: number; client?: C
     // Always top up the CURRENTLY-UNDERREPRESENTED class so the pool trends 50/50.
     // Prefer AI on ties (it's the harder half to source).
     const wantAi = aiN <= realN;
-    // Critical: if AI is the class we need but we can't make it (no OPENAI_API_KEY),
+    // Critical: if AI is the class we need but we can't make it (no C0MPUTE_API_KEY),
     // SKIP this iteration. Falling back to a real photo here only deepens the skew
     // — which is exactly what flooded the pool with not-AI before.
-    if (wantAi && !haveOpenai) {
-      console.warn("[continuous] AI is underrepresented but OPENAI_API_KEY is missing — skipping (not adding a real photo, to avoid worsening the imbalance)");
+    if (wantAi && !haveAi) {
+      console.warn("[continuous] AI is underrepresented but C0MPUTE_API_KEY is missing — skipping (not adding a real photo, to avoid worsening the imbalance)");
       continue;
     }
     try {
@@ -94,7 +95,7 @@ export async function generateContinuousBatch(opts: { count?: number; client?: C
         real++;
       }
     } catch (err) {
-      // Best-effort: a single failure (e.g. OpenAI hiccup) shouldn't abort the batch.
+      // Best-effort: a single failure (e.g. network hiccup) shouldn't abort the batch.
       console.error(`[continuous] item ${i + 1} failed: ${(err as Error).message}`);
     }
   }

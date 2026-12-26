@@ -1,5 +1,7 @@
 import { getClient, ids } from "@aiornot/db";
 import type { Client } from "@libsql/client";
+import sharp from "sharp";
+import { c0mputeConfigured, c0mputeImage, DEFAULT_IMAGE_MODEL } from "./c0mpute";
 import { buildVariantPrompt, promptSummary, SEED_CATEGORIES } from "./prompts";
 import { storeImage } from "./store-image";
 import { poolKey } from "./store-remote-image";
@@ -50,7 +52,7 @@ async function attachTags(client: Client, mediaId: string, slugs: string[]) {
 async function startBatch(
   client: Client,
   name: string,
-  source: "unsplash" | "openai",
+  source: "unsplash" | "mixed",
   category: string | null,
   requested: number,
 ): Promise<string> {
@@ -155,39 +157,7 @@ export async function importUnsplashBatch(opts: {
   return { batchId, imported };
 }
 
-// ---- OpenAI AI variants ----------------------------------------------------
-
-const OPENAI_IMAGE_SIZE = "1024x1536";
-
-async function sleep(ms: number) {
-  return new Promise((r) => setTimeout(r, ms));
-}
-
-/** Call OpenAI image generation with retry/backoff; returns raw PNG bytes. */
-async function generateVariantImage(prompt: string, model: string): Promise<Buffer> {
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) throw new Error("OPENAI_API_KEY is not set.");
-  let lastErr = "";
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (attempt > 0) await sleep(1500 * 2 ** (attempt - 1)); // 1.5s, 3s, 6s
-    const res = await fetch("https://api.openai.com/v1/images/generations", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, prompt, size: OPENAI_IMAGE_SIZE, n: 1 }),
-    });
-    if (res.ok) {
-      const gen = (await res.json()) as { data: Array<{ b64_json?: string; url?: string }> };
-      const item = gen.data[0];
-      if (item?.b64_json) return Buffer.from(item.b64_json, "base64");
-      if (item?.url) return Buffer.from(await (await fetch(item.url)).arrayBuffer());
-      throw new Error("OpenAI returned no image data.");
-    }
-    lastErr = `${res.status}: ${(await res.text()).slice(0, 150)}`;
-    // Retry transient errors; fail fast on client errors (except rate limit).
-    if (res.status !== 429 && res.status < 500) break;
-  }
-  throw new Error(`OpenAI image gen failed (${lastErr})`);
-}
+// ---- AI variants, drawn on c0mpute ------------------------------------------
 
 /** Generate one photorealistic AI variant, store the image, insert the media row. */
 export async function createAiVariant(
@@ -202,7 +172,7 @@ export async function createAiVariant(
     seed?: number;
   },
 ): Promise<{ mediaId: string; slug: string; mediaUrl: string }> {
-  const model = opts.model || process.env.AI_IMAGE_MODEL || "gpt-image-1";
+  const model = opts.model || process.env.C0MPUTE_IMAGE_MODEL || DEFAULT_IMAGE_MODEL;
   const category = opts.category;
   const caption = opts.caption || category;
   const categorySlug = slugify(category.replace(/ photography$/, ""));
@@ -218,12 +188,15 @@ export async function createAiVariant(
     description: opts.description,
   });
 
-  const buf = await generateVariantImage(prompt, model);
+  const buf = await c0mputeImage(prompt, { model });
+  const { width = 1024, height = 1536 } = await sharp(buf).metadata();
   // Store into the SAME neutral pool as real photos, with an opaque random
   // filename. The old `ai-variants/<time>-<rand>` key leaked the label via the
   // path (and its `mrt…` time prefix let files be clustered), so both are gone.
   const mediaUrl = await storeImage(poolKey(), buf, "image/png");
 
+  // source_provider/seed_source match the real photos in continuous.ts: they are
+  // public, so a value of their own would give the answer away.
   // Neutral title — must NOT reveal the answer (both AI and real items use the
   // same "AI or Not: <subject>" style).
   const primary = (subjectTags[0] || categorySlug).replace(/-/g, " ");
@@ -235,9 +208,9 @@ export async function createAiVariant(
       (id, slug, media_type, title, description, media_url, thumbnail_url, source_provider, seed_source,
        source_parent_media_id, truth_label, truth_confidence, reveal_status, status,
        width, height, ai_prompt_summary, ai_model, approved_at)
-      VALUES (?, ?, 'image', ?, ?, ?, ?, 'openai', 'openai', ?, 'ai', 'seeded',
-              'hidden_until_guess', 'approved', 1024, 1536, ?, ?, CURRENT_TIMESTAMP)`,
-    args: [mediaId, slug, title, opts.description ?? null, mediaUrl, mediaUrl, opts.parentId ?? null, promptSummary(category), model],
+      VALUES (?, ?, 'image', ?, ?, ?, ?, 'url', 'manual', ?, 'ai', 'seeded',
+              'hidden_until_guess', 'approved', ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+    args: [mediaId, slug, title, opts.description ?? null, mediaUrl, mediaUrl, opts.parentId ?? null, width, height, promptSummary(category), model],
   });
   await client.execute({ sql: "INSERT OR IGNORE INTO media_stats (media_id) VALUES (?)", args: [mediaId] });
   await attachTags(client, mediaId, [...subjectTags, "photorealistic", "ai-generated", "image"]);
@@ -248,9 +221,9 @@ export async function generateAiVariantsBatch(opts: {
   count: number;
   client?: Client;
 }): Promise<{ batchId: string; generated: number }> {
-  if (!process.env.OPENAI_API_KEY) throw new Error("OPENAI_API_KEY is not set.");
+  if (!c0mputeConfigured()) throw new Error("C0MPUTE_API_KEY is not set.");
   const client = opts.client ?? getClient();
-  const batchId = await startBatch(client, "OpenAI AI variants", "openai", null, opts.count);
+  const batchId = await startBatch(client, "c0mpute AI variants", "mixed", null, opts.count);
   let generated = 0;
   try {
     const parents = await client.execute({

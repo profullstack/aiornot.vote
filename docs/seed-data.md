@@ -15,14 +15,14 @@ CLIs (or small batches from `/admin/seed-batches`).
 pnpm --filter @aiornot/worker seed:unsplash 100 20   # total, per-category
 ```
 
-## AI variants — OpenAI images (`ai`)
+## AI variants — c0mpute images (`ai`)
 `generateAiVariantsBatch({ count })`:
 - Picks recent Unsplash seeds as inspiration parents (`source_parent_media_id`).
 - Builds a reveal-safe prompt (`packages/seed/src/prompts.ts`) that keeps the
   category but changes ≥3 creative details — photorealistic, **not** a copy.
-- Generates with `AI_IMAGE_MODEL` (default `gpt-image-1`), uploads the PNG to R2,
+- Generates with `C0MPUTE_IMAGE_MODEL` (default `z-image-turbo`, about 3 minutes each), stores the image,
   stores truth label `ai`, `ai_prompt_summary`, `ai_model`.
-- Requires `OPENAI_API_KEY` **and** `R2_*` storage.
+- Requires `C0MPUTE_API_KEY`; without `R2_*` the image goes under `MEDIA_STORAGE_DIR`.
 
 ```bash
 pnpm --filter @aiornot/worker seed:ai-variants 100 10   # total, batch size

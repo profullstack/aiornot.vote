@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/SiteFooter";
 import { AdSlot } from "@/components/AdSlot";
 import { WinBanner } from "@/components/PrizeUI";
 import { TipBar } from "@/components/TipBar";
+import { isPayingUser } from "@/lib/access";
 import { getCurrentUser } from "@/lib/session";
 import { getClaimablePrizes } from "@/lib/prizes";
 import { getRandomTip } from "@/lib/tips";
@@ -130,8 +131,8 @@ export default async function RootLayout({
         <TipBar tip={tip} />
         <main>
           {/* The site's one ad unit sits at the top of the page content, never in the footer.
-              AdSlot renders nothing on the homepage. */}
-          <AdSlot slot={CRAWLPROOF_AD_SLOT} className="ad-slot-top" />
+              AdSlot renders nothing on the homepage, and a user who has paid sees no ad. */}
+          {!isPayingUser(user) && <AdSlot slot={CRAWLPROOF_AD_SLOT} className="ad-slot-top" />}
           {children}
         </main>
         <SiteFooter />
